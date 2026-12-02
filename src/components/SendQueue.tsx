@@ -26,16 +26,17 @@ const SendQueue = ({ title, clients, templates = DEFAULT_TEMPLATES, cobro = DEFA
 
   const client = queue[index];
   const message = client ? buildWhatsAppMessage(client, templates, cobro, templateKey) : '';
+  const url = client ? buildWhatsAppUrl(client, message) : null;
   const skippedNoPhone = clients.length - queue.length;
 
   const handleSend = () => {
-    const url = buildWhatsAppUrl(client, message);
-    if (!url) return;
-    // Siempre la misma pestaña: en la compu no se acumula una pestaña de WhatsApp por cliente
-    window.open(url, 'fiestacobra-whatsapp');
     onSent?.(client, templateKey);
-    setSent(n => n + 1);
-    setIndex(i => i + 1);
+    // Pasa al siguiente recién cuando el navegador ya siguió el link: si cambiara en el mismo clic,
+    // el link apuntaría al cliente siguiente (o desaparecería con el último) antes de abrirse.
+    setTimeout(() => {
+      setSent(n => n + 1);
+      setIndex(i => i + 1);
+    }, 0);
   };
 
   // Directo en <body>: abierta desde una pantalla animada quedaría por debajo del contenido
@@ -106,13 +107,17 @@ const SendQueue = ({ title, clients, templates = DEFAULT_TEMPLATES, cobro = DEFA
                   <HandCoins size={18} /> <span className="hidden sm:inline">Pagó</span>
                 </button>
               )}
-              <button
-                type="button"
+              {/* Un link a pestaña nueva, igual que el botón de WhatsApp de la lista. Con window.open a una
+                  pestaña con nombre, Chrome en algunas compus la cargaba en segundo plano y WhatsApp no se abría. */}
+              <a
+                href={url ?? undefined}
+                target="_blank"
+                rel="noreferrer"
                 onClick={handleSend}
                 className="flex-1 min-w-0 h-14 px-3 rounded-2xl bg-[#25D366] text-white font-black text-[11px] uppercase tracking-wider min-[380px]:tracking-[0.15em] whitespace-nowrap shadow-lg shadow-[#25D366]/20 active:scale-95 transition-all flex items-center justify-center gap-2"
               >
                 <MessageCircle size={18} /> Enviar y seguir
-              </button>
+              </a>
             </div>
           </>
         ) : (

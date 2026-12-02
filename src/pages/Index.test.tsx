@@ -359,8 +359,9 @@ describe('mensajes de WhatsApp', () => {
     fireEvent.click(screen.getByRole('button', { name: /Enviar en cola \(1\)/ }));
     const queue = () => within(screen.getByRole('dialog', { name: 'Cola de envío' }));
     expect(queue().getByText('Hoy Uno')).toBeInTheDocument();
-    fireEvent.click(queue().getByRole('button', { name: /Enviar y seguir/ }));
-    expect(window.open).toHaveBeenCalledTimes(1);
+    const send = queue().getByRole('link', { name: /Enviar y seguir/ });
+    expect(send.getAttribute('href')).toContain('https://wa.me/5492915371541?text=');
+    fireEvent.click(send);
 
     // Al volver a la pestaña Supabase revalida la sesión y avisa SIGNED_IN con el mismo usuario
     await act(async () => {
@@ -368,7 +369,7 @@ describe('mensajes de WhatsApp', () => {
     });
 
     await waitFor(() => expect(fake.tables.clients.find(c => c.id === 'hoy')!.ultimo_mensaje).toBeTruthy());
-    expect(queue().getByText(/1 de 1 enviados/)).toBeInTheDocument();
+    expect(await queue().findByText(/1 de 1 enviados/)).toBeInTheDocument();
   });
 
   it('el cliente sin teléfono aparece pero sin link', async () => {

@@ -677,45 +677,51 @@ describe('PaymentDialog', () => {
 });
 
 describe('SendQueue', () => {
-  let open: ReturnType<typeof vi.fn>;
-  beforeEach(() => {
-    open = vi.fn();
-    vi.stubGlobal('open', open);
-  });
-
   const clients = [
     makeClient({ id: 'a', nombre: 'Ana', celular: '5491100000001', dias: 0 }),
     makeClient({ id: 'x', nombre: 'Sin Numero', celular: '', dias: 0 }),
     makeClient({ id: 'b', nombre: 'Beto', celular: '5491100000002', dias: -5 }),
     makeClient({ id: 'c', nombre: 'Caro', celular: '5491100000003', dias: 0 }),
   ];
+  const sendLink = () => screen.getByRole('link', { name: /Enviar y seguir/ });
+  const sendPhone = () => new URL(sendLink().getAttribute('href')!).pathname;
 
-  it('recorre los clientes de a uno: enviar pasa al siguiente y saltar no envía', () => {
+  it('recorre los clientes de a uno: enviar pasa al siguiente y saltar no envía', async () => {
     const onSent = vi.fn();
     render(<SendQueue title="Cola" clients={clients} onSent={onSent} onClose={() => {}} />);
 
     expect(screen.getByText(/Cliente 1 de 3 · 1 sin número/)).toBeInTheDocument();
     expect(screen.getByText('Ana')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Enviar y seguir/ }));
-    expect(new URL(open.mock.calls[0][0]).pathname).toBe('/5491100000001');
+    // Abre el chat como el botón de WhatsApp de la lista: un link a una pestaña nueva
+    expect(sendLink()).toHaveAttribute('target', '_blank');
+    expect(sendPhone()).toBe('/5491100000001');
+    fireEvent.click(sendLink());
     expect(onSent).toHaveBeenCalledWith(clients[0], undefined);
 
     // Cada cliente recibe la plantilla de su situación
-    expect(screen.getByText('Beto')).toBeInTheDocument();
+    expect(await screen.findByText('Beto')).toBeInTheDocument();
     expect(screen.getByText(/ya está vencida/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Saltar/ }));
-    expect(open).toHaveBeenCalledTimes(1);
+    expect(onSent).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole('button', { name: /Enviar y seguir/ }));
-    expect(new URL(open.mock.calls[1][0]).pathname).toBe('/5491100000003');
-    expect(screen.getByText('Abriste el chat de 2 de 3 clientes.')).toBeInTheDocument();
+    expect(sendPhone()).toBe('/5491100000003');
+    fireEvent.click(sendLink());
+    expect(await screen.findByText('Abriste el chat de 2 de 3 clientes.')).toBeInTheDocument();
+  });
+
+  it('el link no cambia de cliente en el mismo clic, cuando el navegador todavía lo está siguiendo', async () => {
+    render(<SendQueue title="Cola" clients={clients} onClose={() => {}} />);
+    const link = sendLink();
+    fireEvent.click(link);
+    expect(new URL(link.getAttribute('href')!).pathname).toBe('/5491100000001');
+    expect(await screen.findByText('Beto')).toBeInTheDocument();
   });
 
   it('con una plantilla fija la usa para todos', () => {
     const onSent = vi.fn();
     render(<SendQueue title="Aumento" clients={[makeClient({ nombre: 'Ana', plan: 'HBO', total: 9000 })]} templateKey="increase" onSent={onSent} onClose={() => {}} />);
     expect(screen.getByText(/el valor de HBO pasa a ser de 💰 9.000/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Enviar y seguir/ }));
+    fireEvent.click(sendLink());
     expect(onSent.mock.calls[0][1]).toBe('increase');
   });
 
